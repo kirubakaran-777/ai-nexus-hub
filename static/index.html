@@ -1,15 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Nexus Hub — Unified AI Token Management</title>
-    <meta name="description" content="Monitor and manage API tokens for 20+ AI providers from one powerful dashboard. Validate keys, track usage, test inference.">
+    <title>AI Token Tracker — Unified AI Token Management</title>
+    <meta name="description"
+        content="Monitor and manage API tokens for 20+ AI providers from one powerful dashboard. Validate keys, track usage, test inference.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="/static/styles.css">
 </head>
+
 <body>
 
     <!-- ═══════════════════ HEADER ═══════════════════ -->
@@ -18,28 +22,29 @@
             <div class="logo">
                 <div class="logo-icon">
                     <svg viewBox="0 0 32 32" fill="none">
-                        <circle cx="16" cy="16" r="14" stroke="url(#logoGrad)" stroke-width="2.5"/>
-                        <circle cx="10" cy="13" r="2.5" fill="url(#logoGrad)"/>
-                        <circle cx="22" cy="13" r="2.5" fill="url(#logoGrad)"/>
-                        <circle cx="16" cy="21" r="2.5" fill="url(#logoGrad)"/>
-                        <line x1="10" y1="13" x2="22" y2="13" stroke="url(#logoGrad)" stroke-width="1.5"/>
-                        <line x1="10" y1="13" x2="16" y2="21" stroke="url(#logoGrad)" stroke-width="1.5"/>
-                        <line x1="22" y1="13" x2="16" y2="21" stroke="url(#logoGrad)" stroke-width="1.5"/>
+                        <circle cx="16" cy="16" r="14" stroke="url(#logoGrad)" stroke-width="2.5" />
+                        <circle cx="10" cy="13" r="2.5" fill="url(#logoGrad)" />
+                        <circle cx="22" cy="13" r="2.5" fill="url(#logoGrad)" />
+                        <circle cx="16" cy="21" r="2.5" fill="url(#logoGrad)" />
+                        <line x1="10" y1="13" x2="22" y2="13" stroke="url(#logoGrad)" stroke-width="1.5" />
+                        <line x1="10" y1="13" x2="16" y2="21" stroke="url(#logoGrad)" stroke-width="1.5" />
+                        <line x1="22" y1="13" x2="16" y2="21" stroke="url(#logoGrad)" stroke-width="1.5" />
                         <defs>
                             <linearGradient id="logoGrad" x1="0" y1="0" x2="32" y2="32">
-                                <stop offset="0%" stop-color="#FFBE00"/>
-                                <stop offset="100%" stop-color="#C10000"/>
+                                <stop offset="0%" stop-color="#FFBE00" />
+                                <stop offset="100%" stop-color="#C10000" />
                             </linearGradient>
                         </defs>
                     </svg>
                 </div>
-                <h1>AI Nexus Hub</h1>
+                <h1>AI Token Tracker</h1>
             </div>
         </div>
         <div class="header-right">
             <button class="btn btn-primary" onclick="openAddModal()" id="btn-add-provider">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
                 Add Provider
             </button>
@@ -78,16 +83,18 @@
             <div class="empty-orb">
                 <div class="empty-orb-ring"></div>
                 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
-                    <line x1="12" y1="22.08" x2="12" y2="12"/>
+                    <path
+                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                    <line x1="12" y1="22.08" x2="12" y2="12" />
                 </svg>
             </div>
             <h3>No AI Providers Connected</h3>
             <p>Connect your AI service providers to start tracking tokens and validating API keys.</p>
             <button class="btn btn-primary" onclick="openAddModal()">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
                 </svg>
                 Add Your First Provider
             </button>
@@ -95,6 +102,39 @@
 
         <!-- Scorecard Grid -->
         <div class="scorecard-grid" id="scorecard-grid"></div>
+
+        <!-- Multi-Agent Assistant -->
+        <section class="assistant-panel" id="assistant-panel">
+            <div class="assistant-heading">
+                <p class="assistant-eyebrow">Multi-Agent Orchestration</p>
+                <h2>AI Specialist Assistant</h2>
+                <p>Runs Analyst, Planner, and Reviewer sub-agents concurrently, then synthesizes a final response.</p>
+            </div>
+            <form id="assistant-form" onsubmit="runAssistant(event)">
+                <div class="assistant-controls">
+                    <div class="form-group">
+                        <label for="agent-key">Provider Key</label>
+                        <select id="agent-key" class="form-control" onchange="updateAgentModels()" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label for="agent-model">Model</label>
+                        <select id="agent-model" class="form-control" required></select>
+                    </div>
+                </div>
+                <div class="form-group assistant-prompt-label">
+                    <label for="agent-prompt">Task Prompt</label>
+                    <textarea id="agent-prompt" class="form-control" placeholder="Describe your task for the specialist sub-agents..." required></textarea>
+                </div>
+                <p class="assistant-storage-note">Runs and token usage are logged to your local database.</p>
+                <button type="submit" id="agent-submit" class="btn btn-primary">Run Assistant</button>
+                <p id="assistant-status" class="assistant-status"></p>
+            </form>
+            <div id="assistant-results" class="assistant-results"></div>
+            <div class="assistant-history">
+                <h3>Recent Runs</h3>
+                <div id="assistant-history-list"></div>
+            </div>
+        </section>
 
     </main>
 
@@ -110,7 +150,7 @@
                 <div class="form-group">
                     <label>Select Service Provider</label>
                     <input type="text" class="provider-picker-search" id="provider-search"
-                           placeholder="Search providers..." oninput="filterProviders(this.value)">
+                        placeholder="Search providers..." oninput="filterProviders(this.value)">
                     <div class="provider-picker" id="provider-picker">
                         <!-- Row 1: Top-tier -->
                         <button class="provider-pick-btn" data-provider="openai" onclick="pickProvider('openai')">
@@ -138,7 +178,8 @@
                             <span class="pick-icon">🐋</span>
                             <span class="pick-name">DeepSeek<br><small>DeepSeek</small></span>
                         </button>
-                        <button class="provider-pick-btn" data-provider="perplexity" onclick="pickProvider('perplexity')">
+                        <button class="provider-pick-btn" data-provider="perplexity"
+                            onclick="pickProvider('perplexity')">
                             <span class="pick-icon">🔍</span>
                             <span class="pick-name">Perplexity<br><small>Perplexity AI</small></span>
                         </button>
@@ -168,7 +209,8 @@
                             <span class="pick-icon">🟣</span>
                             <span class="pick-name">AI21<br><small>AI21 Labs</small></span>
                         </button>
-                        <button class="provider-pick-btn" data-provider="huggingface" onclick="pickProvider('huggingface')">
+                        <button class="provider-pick-btn" data-provider="huggingface"
+                            onclick="pickProvider('huggingface')">
                             <span class="pick-icon">🤗</span>
                             <span class="pick-name">HuggingFace<br><small>Hugging Face</small></span>
                         </button>
@@ -205,15 +247,20 @@
                     <div class="selected-provider-banner" id="selected-provider-banner"></div>
                     <div class="form-group">
                         <label for="add-label">Label <small>(optional)</small></label>
-                        <input type="text" id="add-label" class="form-control" placeholder="e.g., Production, Dev, Personal...">
+                        <input type="text" id="add-label" class="form-control"
+                            placeholder="e.g., Production, Dev, Personal...">
                     </div>
                     <div class="form-group">
                         <label for="add-api-key">API Key / Token</label>
                         <div class="input-with-toggle">
-                            <input type="password" id="add-api-key" class="form-control" placeholder="Paste your API key here...">
-                            <button class="btn-toggle-visibility" onclick="toggleKeyVis()" id="btn-toggle-key" title="Show/hide key">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                            <input type="password" id="add-api-key" class="form-control"
+                                placeholder="Paste your API key here...">
+                            <button class="btn-toggle-visibility" onclick="toggleKeyVis()" id="btn-toggle-key"
+                                title="Show/hide key">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                    <circle cx="12" cy="12" r="3" />
                                 </svg>
                             </button>
                         </div>
@@ -225,7 +272,8 @@
                 <button class="btn btn-ghost" onclick="closeAddModal()">Cancel</button>
                 <button class="btn btn-primary" onclick="submitProvider()" id="btn-submit">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                        <polyline points="22 4 12 14.01 9 11.01" />
                     </svg>
                     Connect & Validate
                 </button>
@@ -238,4 +286,5 @@
 
     <script src="/static/app.js"></script>
 </body>
+
 </html>

@@ -27,12 +27,17 @@ def get_or_create_encryption_key() -> bytes:
     """
     Retrieve the encryption key from environment or .env file.
     
-    On Vercel: reads ENCRYPTION_KEY from environment variables.
+    Container/K8s/Vercel: reads ENCRYPTION_KEY from environment variables first.
     Locally: reads from .env, or generates and saves a new one.
     
     Returns:
         bytes: The Fernet encryption key
     """
+    # Check process environment first (Docker, Kubernetes Secret, CI, etc.)
+    env_key = os.environ.get("ENCRYPTION_KEY")
+    if env_key:
+        return env_key.encode()
+
     # On Vercel, only use environment variables
     if IS_VERCEL:
         key = os.environ.get("ENCRYPTION_KEY")

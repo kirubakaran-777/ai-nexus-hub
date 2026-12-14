@@ -1,5 +1,5 @@
 """
-main.py — AI Nexus Hub FastAPI Application Entry Point.
+main.py — AI Token Tracker FastAPI Application Entry Point.
 
 This is the main server file. Run with:
     uvicorn main:app --reload --port 8000
@@ -10,14 +10,19 @@ Then open:
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 
-from database import init_db
+from database import init_db, check_db_health
+from routes.agents import router as agents_router
 from routes.keys import router as keys_router
 from routes.monitor import router as monitor_router
+
+BASE_DIR = Path(__file__).resolve().parent
 
 
 @asynccontextmanager
@@ -28,7 +33,7 @@ async def lifespan(app: FastAPI):
     - Shutdown: Cleanup (if needed)
     """
     print("=" * 60)
-    print("  [*] AI Nexus Hub -- Starting Up")
+    print("  [*] AI Token Tracker -- Starting Up")
     print("=" * 60)
     
     # Initialize database on startup
@@ -46,13 +51,13 @@ async def lifespan(app: FastAPI):
     
     yield  # App is running
     
-    print("\n[Server] Shutting down AI Nexus Hub...")
+    print("\n[Server] Shutting down AI Token Tracker...")
 
 
 # ─── Create FastAPI App ───────────────────────────────────────────────────────
 
 app = FastAPI(
-    title="AI Nexus Hub",
+    title="AI Token Tracker",
     description="Unified AI Token Management & Monitoring Dashboard",
     version="1.0.0",
     lifespan=lifespan
@@ -71,13 +76,37 @@ app.add_middleware(
 
 app.include_router(keys_router)
 app.include_router(monitor_router)
+app.include_router(agents_router)
+
+# ─── Observability (Health & Prometheus Metrics) ─────────────────────────────
+
+Instrumentator().instrument(app).expose(app, include_in_schema=True)
+
+
+@app.get("/health", tags=["Health"])
+async def health_check():
+    """Liveness and database connectivity check for Docker and Kubernetes probes."""
+    db_ok = await check_db_health()
+    if not db_ok:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "database": "unreachable"},
+        )
+    return {"status": "ok", "database": "connected"}
+
+
+@app.get("/ready", tags=["Health"])
+async def readiness_check():
+    """Readiness probe verifying database connectivity."""
+    return await health_check()
+
 
 # ─── Serve Static Frontend ───────────────────────────────────────────────────
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
 @app.get("/")
 async def serve_dashboard():
     """Serve the dashboard HTML page."""
-    return FileResponse("static/index.html")
+    return FileResponse(str(BASE_DIR / "static" / "index.html"))

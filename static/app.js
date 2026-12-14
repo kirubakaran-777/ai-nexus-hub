@@ -1,5 +1,5 @@
 /**
- * AI Nexus Hub — Scorecard Dashboard Logic (20 Providers)
+ * AI Token Tracker — Scorecard Dashboard Logic (20 Providers)
  *
  * Flow:
  *   1. User picks a provider from the 20 available (with search)
@@ -71,8 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function loadAll() {
-    await loadDashboard();
-    await loadKeys();
+    await Promise.all([loadDashboard(), loadKeys(), loadAssistantHistory()]);
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────────
@@ -110,8 +109,136 @@ async function loadKeys() {
         const data = await apiFetch('/api/keys');
         allKeys = data.keys || [];
         renderScorecards(allKeys);
+        renderAgentKeyOptions(allKeys);
     } catch (e) {
         console.error('Keys load error:', e);
+    }
+}
+
+function renderAgentKeyOptions(keys) {
+    const keySelect = document.getElementById('agent-key');
+    const previousKey = keySelect.value;
+    keySelect.replaceChildren();
+
+    const validKeys = keys.filter(key => key.status === 'valid' && key.models && key.models.length);
+    if (!validKeys.length) {
+        keySelect.add(new Option('Connect and validate a provider first', ''));
+        keySelect.disabled = true;
+        updateAgentModels();
+        return;
+    }
+
+    keySelect.disabled = false;
+    keySelect.add(new Option('Select provider key', ''));
+    validKeys.forEach(key => {
+        keySelect.add(new Option(`${key.label} — ${key.provider}`, String(key.id)));
+    });
+    keySelect.value = validKeys.some(key => String(key.id) === previousKey)
+        ? previousKey
+        : '';
+    updateAgentModels();
+}
+
+function updateAgentModels() {
+    const keyId = Number(document.getElementById('agent-key').value);
+    const key = allKeys.find(item => item.id === keyId);
+    const modelSelect = document.getElementById('agent-model');
+    modelSelect.replaceChildren();
+
+    if (!key || !key.models || !key.models.length) {
+        modelSelect.add(new Option('Select a provider key first', ''));
+        modelSelect.disabled = true;
+        return;
+    }
+
+    modelSelect.disabled = false;
+    modelSelect.add(new Option('Select model', ''));
+    key.models.forEach(model => modelSelect.add(new Option(model, model)));
+}
+
+async function runAssistant(event) {
+    event.preventDefault();
+    const keyId = Number(document.getElementById('agent-key').value);
+    const model = document.getElementById('agent-model').value;
+    const prompt = document.getElementById('agent-prompt').value.trim();
+    const button = document.getElementById('agent-submit');
+    const status = document.getElementById('assistant-status');
+    const results = document.getElementById('assistant-results');
+
+    button.disabled = true;
+    status.textContent = 'Running three specialists in parallel, then synthesizing their findings…';
+    results.replaceChildren();
+
+    try {
+        const run = await apiFetch('/api/agents/run', {
+            method: 'POST',
+            body: JSON.stringify({ key_id: keyId, model, prompt })
+        });
+        status.textContent = `Run ${run.status} · ${run.total_tokens} tokens used`;
+        renderAssistantRun(results, run, true);
+        await loadAssistantHistory();
+    } catch (error) {
+        status.textContent = `Assistant error: ${error.message}`;
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function loadAssistantHistory() {
+    const container = document.getElementById('assistant-history-list');
+    if (!container) return;
+    try {
+        const data = await apiFetch('/api/agents/runs?limit=10');
+        container.replaceChildren();
+        if (!data.runs.length) {
+            const empty = document.createElement('p');
+            empty.className = 'assistant-muted';
+            empty.textContent = 'No assistant runs yet.';
+            container.appendChild(empty);
+            return;
+        }
+        data.runs.forEach(run => {
+            const item = document.createElement('details');
+            item.className = 'assistant-history-item';
+            const summary = document.createElement('summary');
+            summary.textContent = `${run.status.toUpperCase()} · ${run.provider} / ${run.model} · ${run.total_tokens} tokens · ${timeAgo(new Date(run.created_at))}`;
+            item.append(summary);
+            renderAssistantRun(item, run, false);
+            container.appendChild(item);
+        });
+    } catch (error) {
+        container.textContent = `Could not load run history: ${error.message}`;
+    }
+}
+
+function renderAssistantRun(container, run, includePrompt) {
+    if (includePrompt) {
+        const task = document.createElement('p');
+        task.className = 'assistant-task';
+        task.textContent = `Task: ${run.prompt}`;
+        container.appendChild(task);
+    }
+
+    run.agent_results.forEach(result => {
+        const card = document.createElement('article');
+        card.className = `agent-result ${result.success ? 'agent-success' : 'agent-error'}`;
+        const heading = document.createElement('h4');
+        heading.textContent = `${result.role} · ${result.status} · ${result.total_tokens} tokens`;
+        const body = document.createElement('p');
+        body.textContent = result.success ? result.response_text : (result.error || 'Agent failed without an error message.');
+        card.append(heading, body);
+        container.appendChild(card);
+    });
+
+    if (run.assistant_response) {
+        const answer = document.createElement('section');
+        answer.className = 'assistant-final-answer';
+        const heading = document.createElement('h3');
+        heading.textContent = 'Assistant response';
+        const body = document.createElement('p');
+        body.textContent = run.assistant_response;
+        answer.append(heading, body);
+        container.appendChild(answer);
     }
 }
 

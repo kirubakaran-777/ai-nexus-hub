@@ -1,0 +1,32 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ai-token-tracker-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: ai-token-tracker.rules
+      rules:
+        - alert: AiTokenTrackerDown
+          expr: up{job="ai-token-tracker"} == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "AI Token Tracker is down"
+            description: "Prometheus cannot scrape /metrics from ai-token-tracker for more than 1 minute."
+        - alert: AiTokenTrackerHigh5xxRate
+          expr: |
+            (
+              sum(rate(http_requests_total{handler!="/metrics",status="5xx"}[5m]))
+              /
+              clamp_min(sum(rate(http_requests_total{handler!="/metrics"}[5m])), 0.001)
+            ) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High HTTP 5xx error rate on AI Token Tracker"
+            description: "More than 5% of requests are returning 5xx responses over the last 5 minutes."

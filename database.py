@@ -17,8 +17,11 @@ from typing import Optional
 
 from encryption import encrypt_api_key, decrypt_api_key, mask_api_key
 
-# On Vercel, the project dir is read-only — use /tmp/ for SQLite
-if os.environ.get("VERCEL"):
+# On Vercel, the project dir is read-only — use /tmp/ for SQLite.
+# In containers/Kubernetes, allow overriding via DB_PATH (e.g. /app/data/nexus_hub.db).
+if os.environ.get("DB_PATH"):
+    DB_PATH = Path(os.environ["DB_PATH"])
+elif os.environ.get("VERCEL"):
     DB_PATH = Path("/tmp/nexus_hub.db")
 else:
     DB_PATH = Path(__file__).parent / "nexus_hub.db"
@@ -29,6 +32,7 @@ async def init_db():
     Initialize the database schema.
     Called once on application startup.
     """
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     async with aiosqlite.connect(DB_PATH) as db:
         # API Keys table
         await db.execute("""
@@ -63,6 +67,21 @@ async def init_db():
                 FOREIGN KEY (key_id) REFERENCES api_keys(id) ON DELETE CASCADE
             )
         """)
+
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS assistant_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key_id INTEGER NOT NULL,
+                provider TEXT NOT NULL,
+                model TEXT NOT NULL,
+                prompt TEXT NOT NULL,
+                status TEXT NOT NULL,
+                agent_results_json TEXT NOT NULL,
+                assistant_response TEXT NOT NULL DEFAULT '',
+                total_tokens INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            )
+        """)
         
         # Index for faster queries
         await db.execute("""
@@ -76,6 +95,17 @@ async def init_db():
         
         await db.commit()
         print(f"[Database] Initialized at {DB_PATH}")
+
+
+async def check_db_health() -> bool:
+    """Verify the SQLite database is reachable and responds to a simple query."""
+    try:
+        async with aiosqlite.connect(DB_PATH) as db:
+            async with db.execute("SELECT 1") as cursor:
+                await cursor.fetchone()
+        return True
+    except Exception:
+        return False
 
 
 # ─── API Keys CRUD ────────────────────────────────────────────────────────────
@@ -370,3 +400,80 @@ async def get_dashboard_stats() -> dict:
         "total_tokens": usage_row["total_tokens"],
         "providers": providers
     }
+
+
+async def save_assistant_run(
+    key_id: int,
+    provider: str,
+    model: str,
+    prompt: str,
+    status: str,
+    agent_results: list[dict],
+    assistant_response: str,
+    total_tokens: int,
+) -> dict:
+    """Persist an assistant run and its sub-agent results."""
+    created_at = datetime.now(timezone.utc).isoformat()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cursor = await db.execute(
+            """INSERT INTO assistant_runs
+               (key_id, provider, model, prompt, status, agent_results_json,
+                assistant_response, total_tokens, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                key_id,
+                provider,
+                model,
+                prompt,
+                status,
+                json.dumps(agent_results),
+                assistant_response,
+                total_tokens,
+                created_at,
+            ),
+        )
+        await db.commit()
+
+    return {
+        "id": cursor.lastrowid,
+        "key_id": key_id,
+        "provider": provider,
+        "model": model,
+        "prompt": prompt,
+        "status": status,
+        "agent_results": agent_results,
+        "assistant_response": assistant_response,
+        "total_tokens": total_tokens,
+        "created_at": created_at,
+    }
+
+
+async def get_assistant_runs(limit: int = 10) -> list[dict]:
+    """Return recent assistant runs, newest first."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            """SELECT id, key_id, provider, model, prompt, status,
+                      agent_results_json, assistant_response, total_tokens, created_at
+               FROM assistant_runs
+               ORDER BY created_at DESC, id DESC
+               LIMIT ?""",
+            (limit,),
+        )
+        rows = await cursor.fetchall()
+
+    return [
+        {
+            "id": row["id"],
+            "key_id": row["key_id"],
+            "provider": row["provider"],
+            "model": row["model"],
+            "prompt": row["prompt"],
+            "status": row["status"],
+            "agent_results": json.loads(row["agent_results_json"]),
+            "assistant_response": row["assistant_response"],
+            "total_tokens": row["total_tokens"],
+            "created_at": row["created_at"],
+        }
+        for row in rows
+    ]
