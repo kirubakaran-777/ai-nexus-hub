@@ -62,6 +62,7 @@ const KEY_HINTS = {
 // ─── State ────────────────────────────────────────────────────────────────────
 
 let allKeys = [];
+let ollamaOptions = { available: false, models: [], message: '' };
 let selectedProvider = null;
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
@@ -71,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function loadAll() {
-    await Promise.all([loadDashboard(), loadKeys(), loadAssistantHistory()]);
+    await Promise.all([loadDashboard(), loadKeys(), loadOllamaOptions(), loadAssistantHistory()]);
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────────
@@ -115,55 +116,123 @@ async function loadKeys() {
     }
 }
 
+async function loadOllamaOptions() {
+    try {
+        ollamaOptions = await apiFetch('/api/agents/ollama');
+    } catch (e) {
+        ollamaOptions = { available: false, models: [], message: '' };
+    }
+    renderAgentKeyOptions(allKeys);
+}
+
 function renderAgentKeyOptions(keys) {
     const keySelect = document.getElementById('agent-key');
+    if (!keySelect) return;
     const previousKey = keySelect.value;
     keySelect.replaceChildren();
 
     const validKeys = keys.filter(key => key.status === 'valid' && key.models && key.models.length);
-    if (!validKeys.length) {
-        keySelect.add(new Option('Connect and validate a provider first', ''));
+    const hasSavedOllama = validKeys.some(key => key.provider === 'ollama');
+    const ollamaModels = Array.isArray(ollamaOptions.models) ? ollamaOptions.models : [];
+    const hasDirectOllama = !hasSavedOllama && ollamaOptions.available && ollamaModels.length > 0;
+
+    if (!validKeys.length && !hasDirectOllama) {
+        keySelect.add(new Option('Connect a provider or start Ollama with a model', ''));
+        if (!hasSavedOllama) {
+            const disabledOpt = new Option(
+                `🦙 Ollama (Local) — ${ollamaOptions.available ? 'no models installed' : 'not running'}`,
+                'ollama'
+            );
+            disabledOpt.disabled = true;
+            keySelect.add(disabledOpt);
+        }
         keySelect.disabled = true;
         updateAgentModels();
         return;
     }
 
     keySelect.disabled = false;
-    keySelect.add(new Option('Select provider key', ''));
+    keySelect.add(new Option('Select provider / Ollama', ''));
+
+    if (hasDirectOllama) {
+        keySelect.add(new Option(`🦙 Ollama (Local) — ${ollamaModels.length} model(s)`, 'ollama'));
+    }
+
     validKeys.forEach(key => {
         keySelect.add(new Option(`${key.label} — ${key.provider}`, String(key.id)));
     });
-    keySelect.value = validKeys.some(key => String(key.id) === previousKey)
-        ? previousKey
-        : '';
+
+    if (!hasSavedOllama && !hasDirectOllama) {
+        const disabledOpt = new Option(
+            `🦙 Ollama (Local) — ${ollamaOptions.available ? 'no models installed' : 'not running'}`,
+            'ollama'
+        );
+        disabledOpt.disabled = true;
+        keySelect.add(disabledOpt);
+    }
+
+    const selectableValues = [
+        ...(hasDirectOllama ? ['ollama'] : []),
+        ...validKeys.map(key => String(key.id)),
+    ];
+
+    if (selectableValues.includes(previousKey)) {
+        keySelect.value = previousKey;
+    } else if (hasDirectOllama && !validKeys.length) {
+        keySelect.value = 'ollama';
+    } else {
+        keySelect.value = '';
+    }
     updateAgentModels();
 }
 
 function updateAgentModels() {
-    const keyId = Number(document.getElementById('agent-key').value);
-    const key = allKeys.find(item => item.id === keyId);
+    const keySelect = document.getElementById('agent-key');
     const modelSelect = document.getElementById('agent-model');
+    if (!keySelect || !modelSelect) return;
+
+    const selectedValue = keySelect.value;
+    const previousModel = modelSelect.value;
     modelSelect.replaceChildren();
 
-    if (!key || !key.models || !key.models.length) {
-        modelSelect.add(new Option('Select a provider key first', ''));
+    let models = [];
+    if (selectedValue === 'ollama') {
+        models = Array.isArray(ollamaOptions.models) ? ollamaOptions.models : [];
+    } else {
+        const keyId = Number(selectedValue);
+        const key = allKeys.find(item => item.id === keyId);
+        models = key && Array.isArray(key.models) ? key.models : [];
+    }
+
+    if (!models.length) {
+        modelSelect.add(new Option('Select a provider or Ollama first', ''));
         modelSelect.disabled = true;
         return;
     }
 
     modelSelect.disabled = false;
     modelSelect.add(new Option('Select model', ''));
-    key.models.forEach(model => modelSelect.add(new Option(model, model)));
+    models.forEach(model => modelSelect.add(new Option(model, model)));
+
+    if (models.includes(previousModel)) {
+        modelSelect.value = previousModel;
+    } else if (models.length === 1) {
+        modelSelect.value = models[0];
+    }
 }
 
 async function runAssistant(event) {
     event.preventDefault();
-    const keyId = Number(document.getElementById('agent-key').value);
+    const selectedValue = document.getElementById('agent-key').value;
     const model = document.getElementById('agent-model').value;
     const prompt = document.getElementById('agent-prompt').value.trim();
     const button = document.getElementById('agent-submit');
     const status = document.getElementById('assistant-status');
     const results = document.getElementById('assistant-results');
+
+    const payload = selectedValue === 'ollama'
+        ? { provider: 'ollama', model, prompt }
+        : { key_id: Number(selectedValue), model, prompt };
 
     button.disabled = true;
     status.textContent = 'Running three specialists in parallel, then synthesizing their findings…';
@@ -172,7 +241,7 @@ async function runAssistant(event) {
     try {
         const run = await apiFetch('/api/agents/run', {
             method: 'POST',
-            body: JSON.stringify({ key_id: keyId, model, prompt })
+            body: JSON.stringify(payload)
         });
         status.textContent = `Run ${run.status} · ${run.total_tokens} tokens used`;
         renderAssistantRun(results, run, true);

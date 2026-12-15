@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 import database
 from fastapi.testclient import TestClient
 from main import app
-from providers.base import InferenceResult
+from providers.base import InferenceResult, ValidationResult
 from routes.agents import AssistantRunRequest, run_assistant
 
 
@@ -127,6 +127,67 @@ class AssistantRouteTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.json()["status"], "completed")
         self.assertEqual(history.status_code, 200)
         self.assertEqual(len(history.json()["runs"]), 1)
+
+    async def test_run_with_direct_ollama_option_without_saved_key(self):
+        ollama = FakeProvider()
+        ollama._get_base_url = lambda _target: "http://localhost:11434"
+        ollama.validate_key = AsyncMock(
+            return_value=ValidationResult(
+                is_valid=True,
+                message="Connected — 1 models installed",
+                models=["qwen2.5:3b"],
+            )
+        )
+        with (
+            patch("routes.agents.get_provider", return_value=ollama),
+            patch("routes.agents.log_usage", new=AsyncMock()) as log_usage,
+            patch("routes.agents.save_assistant_run", new=AsyncMock(side_effect=lambda **run: run)) as save_run,
+        ):
+            result = await run_assistant(
+                AssistantRunRequest(
+                    provider="ollama",
+                    model="qwen2.5:3b",
+                    prompt="Summarize local deployment",
+                )
+            )
+
+        self.assertEqual(result["provider"], "ollama")
+        self.assertEqual(result["key_id"], 0)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["total_tokens"], 20)
+        self.assertEqual(log_usage.await_count, 4)
+        self.assertIsNone(log_usage.await_args_list[0].kwargs["key_id"])
+        save_run.assert_awaited_once()
+
+    def test_ollama_options_endpoint_returns_models(self):
+        ollama = FakeProvider()
+        ollama._get_base_url = lambda _target: "http://localhost:11434"
+        ollama.validate_key = AsyncMock(
+            return_value=ValidationResult(
+                is_valid=True,
+                message="Connected — 1 models installed",
+                models=["qwen2.5:3b"],
+            )
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with (
+                patch.object(database, "DB_PATH", Path(temp_dir) / "agents.db"),
+                patch("routes.agents.get_provider", return_value=ollama),
+                TestClient(app) as client,
+            ):
+                resp = client.get("/api/agents/ollama")
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            resp.json(),
+            {
+                "available": True,
+                "base_url": "http://localhost:11434",
+                "models": ["qwen2.5:3b"],
+                "message": "Connected — 1 models installed",
+                "error": None,
+            },
+        )
 
 
 if __name__ == "__main__":
